@@ -23,16 +23,15 @@ jobs:
       - name: 🛠️ Install system and Python dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb x11-utils xdotool scrot fonts-noto-cjk jq wget
+          sudo apt-get install -y xvfb x11-utils xdotool scrot fonts-noto-cjk
           pip install seleniumbase requests
           seleniumbase install chromedriver
 
-      - name: ⚙ Set up proxy (sing-box)
-        continue-on-error: true
+      - name: ⚙ Set up proxy (Xray)
         env:
           NODE_LINK: ${{ secrets.NODE_LINK }}
         run: |
-          bash <(wget -qO- https://main.ssss.nyc.mn/setup_proxy.sh)
+          python3 xray_proxy.py start
 
       - name: 🚀 Run renewal script
         env:
@@ -42,7 +41,6 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: |
           xvfb-run --auto-servernum python3 app.py
-
 
       - name: 📦 Upload renewal diagnostics
         if: always()
@@ -56,11 +54,10 @@ jobs:
       - name: 🧽 Clean up processes and temporary files
         if: always()
         run: |
-          pkill -f sing-box || true
+          python3 xray_proxy.py stop || true
           pkill -f chromedriver || true
           pkill -f chrome || true
           pkill -f Xvfb || true
-          rm -f sing-box sing-box-config.json sing-box.log
 
       - name: 🧹 Clean up old workflow run records
         if: always()
