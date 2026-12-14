@@ -60,17 +60,15 @@ jobs:
           pkill -f chrome || true
           pkill -f Xvfb || true
 
-      - name: 🧹 Clean up old workflow run records
+      - name: 🧹 Keep workflow run history for 7 days
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs=$(gh run list --workflow="${{ github.workflow }}" --limit=100 --json databaseId --jq '.[].databaseId')
-          count=0
+          cutoff=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          echo "Keeping workflow runs created since: $cutoff"
+          runs=$(gh run list --workflow="${{ github.workflow }}" --limit=100 --json databaseId,createdAt --jq ".[] | select(.createdAt < \"$cutoff\") | .databaseId")
           for run_id in $runs; do
-            count=$((count + 1))
-            if [ $count -gt 1 ]; then
-              echo "Deleting workflow run: $run_id"
-              gh run delete $run_id || true
-            fi
+            echo "Deleting workflow run older than 7 days: $run_id"
+            gh run delete "$run_id" || true
           done
