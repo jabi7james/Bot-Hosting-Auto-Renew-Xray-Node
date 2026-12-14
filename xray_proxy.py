@@ -66,8 +66,10 @@ def decode_vmess(uri):
         raise ProxySetupError("Invalid VMess link: address, port or UUID is missing.")
     return {
         "protocol": "vmess", "host": host, "port": port, "id": user_id,
-        "aid": int(data.get("aid") or 0), "security": (data.get("tls") and "tls") or "none",
+        "aid": int(data.get("aid") or 0), "vmess_security": data.get("scy") or "auto",
+        "security": "tls" if str(data.get("tls") or "").lower() in ("tls", "true", "1") else "none",
         "network": (data.get("net") or "tcp").lower(),
+        "mode": data.get("mode") or "",
         "path": data.get("path") or "/", "host_header": data.get("host") or "",
         "sni": data.get("sni") or data.get("host") or "",
         "service_name": data.get("path") or "", "name": data.get("ps") or "VMess",
@@ -117,7 +119,8 @@ def parse_link(uri):
         "fp": get("fp") or "", "alpn": get("alpn") or "",
         "path": get("path") or "/", "host_header": get("host") or "",
         "service_name": get("serviceName") or get("service_name") or "",
-        "flow": get("flow") or "",
+        "flow": get("flow") or "", "mode": get("mode") or "",
+        "vmess_security": "auto",
     }
     if security == "reality":
         result["public_key"] = get("pbk") or get("publicKey")
@@ -143,6 +146,8 @@ def build_stream(node):
         stream["grpcSettings"] = {"serviceName": node["service_name"]}
     elif network == "xhttp":
         xhttp = {"path": node["path"]}
+        if node.get("mode"):
+            xhttp["mode"] = node["mode"]
         if node["host_header"]:
             xhttp["host"] = node["host_header"]
         stream["xhttpSettings"] = xhttp
@@ -192,7 +197,7 @@ def build_config(node):
             "tag": "proxy", "protocol": "vmess",
             "settings": {"vnext": [{"address": node["host"], "port": node["port"],
                                      "users": [{"id": node["id"], "alterId": node["aid"],
-                                                "security": "auto"}]}]},
+                                                "security": node.get("vmess_security", "auto")}]}]},
             "streamSettings": build_stream(node),
         }
 
