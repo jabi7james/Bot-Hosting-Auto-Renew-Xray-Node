@@ -3,7 +3,7 @@ name: Auto Renew Bot-hosting
 on:
   schedule:
     - cron: '0 19 * * *'
-      timezone: 'Asia/Tehran' # Daily at 19:00 Tehran time; may be delayed.
+      timezone: 'Asia/Tehran' # Daily at 19:00 Tehran time (15:30 UTC; may be delayed).
   workflow_dispatch:
 
 jobs:
