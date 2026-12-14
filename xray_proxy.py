@@ -272,6 +272,21 @@ def wait_for_port(process, port, timeout=15):
     raise ProxySetupError(f"Xray did not open local proxy port {port} in time.")
 
 
+def test_egress():
+    for attempt in range(1, 4):
+        result = subprocess.run(
+            ["curl", "-fsS", "--connect-timeout", "8", "--max-time", "20",
+             "--proxy", f"http://127.0.0.1:{HTTP_PORT}", "https://api.ip.sb/ip"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            print("Xray outbound connectivity test passed.")
+            return
+        if attempt < 3:
+            time.sleep(2)
+    raise ProxySetupError("Xray started, but the outbound connectivity test failed.")
+
+
 def start():
     raw_link = os.environ.get("NODE_LINK", "").strip()
     if not raw_link:
@@ -304,6 +319,7 @@ def start():
     try:
         wait_for_port(process, SOCKS_PORT)
         wait_for_port(process, HTTP_PORT)
+        test_egress()
     except Exception:
         try:
             os.killpg(process.pid, signal.SIGTERM)

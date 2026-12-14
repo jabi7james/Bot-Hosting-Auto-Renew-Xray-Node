@@ -29,7 +29,7 @@ This is an automated script based on GitHub Actions that periodically logs in an
 |-------------|----------|-------------|
 | EMAIL | ✅ Yes | Email address used for login and notifications. Required. |
 | PASSWORD | ✅ Yes | Login password. Required; set it from the avatar in the top-right corner of the dashboard. |
-| NODE_LINK | ❌ No | Proxy link (e.g. vless:// vmess:// trojan:// hysteria2:// tuic:// anytls:// socks5://) |
+| NODE_LINK | ❌ No | Optional Xray proxy link: vless://, vmess://, trojan:// or socks5:// |
 | TG_BOT_TOKEN | ❌ No | Telegram Bot Token (used to send notifications) |
 | TG_CHAT_ID | ❌ No | Telegram Chat ID (user or group ID that receives notifications) |
 
@@ -42,7 +42,7 @@ This is an automated script based on GitHub Actions that periodically logs in an
 
 ## 📝 Notes
 * All required variables must be configured.
-* NODE_LINK supports proxy protocols such as vmess, vless, hysteria2, tuic, anytls, socks5, and others.
+* `NODE_LINK` supports VLESS, VMess, Trojan and SOCKS5 links through Xray. VLESS/VMess/Trojan links support TCP, WebSocket, gRPC, HTTPUpgrade and XHTTP transports where supported by the link format; TLS and REALITY settings are validated by Xray.
 * Automatic renewal does not mean unlimited abuse of the free service. Using multiple accounts is not recommended.
 * Cron execution times are not guaranteed to be exact. Adjust the schedule according to the actual expiration time. You can also pause and re-enable Actions in the repository settings.
 
@@ -71,7 +71,7 @@ This is an automated script based on GitHub Actions that periodically logs in an
 |-------------|----------|-------------|
 | EMAIL | ✅ بله | آدرس ایمیلی که برای ورود و دریافت اعلان‌ها استفاده می‌شود. وارد کردن آن الزامی است. |
 | PASSWORD | ✅ بله | رمز عبور ورود به حساب. وارد کردن آن الزامی است؛ می‌توانید آن را از بخش آواتار در گوشه بالا سمت راست داشبورد تنظیم کنید. |
-| NODE_LINK | ❌ خیر | لینک پراکسی؛ برای مثال: vless:// ، vmess:// ، trojan:// ، hysteria2:// ، tuic:// ، anytls:// یا socks5:// |
+| NODE_LINK | ❌ خیر | لینک پراکسی Xray؛ فقط vless:// ، vmess:// ، trojan:// یا socks5:// |
 | TG_BOT_TOKEN | ❌ خیر | توکن ربات تلگرام برای ارسال اعلان‌ها |
 | TG_CHAT_ID | ❌ خیر | شناسه چت تلگرام؛ شناسه کاربر یا گروهی که اعلان‌ها را دریافت می‌کند |
 
@@ -86,7 +86,7 @@ This is an automated script based on GitHub Actions that periodically logs in an
 ## 📝 نکات
 
 * تمام متغیرهای الزامی باید تنظیم شده باشند.
-* NODE_LINK از پروتکل‌های پراکسی مانند vmess، vless، hysteria2، tuic، anytls، socks5 و موارد دیگر پشتیبانی می‌کند.
+* `NODE_LINK` از طریق Xray از لینک‌های VLESS، VMess، Trojan و SOCKS5 پشتیبانی می‌کند. برای VLESS/VMess/Trojan، ترنسپورت‌های TCP، WebSocket، gRPC، HTTPUpgrade و XHTTP (در صورت پشتیبانی لینک) قابل استفاده‌اند؛ تنظیمات TLS و REALITY توسط Xray اعتبارسنجی می‌شوند.
 * تمدید خودکار به معنی مجاز بودن استفاده نامحدود یا سوءاستفاده از سرویس رایگان نیست. استفاده از چندین حساب کاربری توصیه نمی‌شود.
 * زمان اجرای cron تضمین‌شده و کاملاً دقیق نیست. زمان‌بندی را بر اساس زمان واقعی انقضای سرویس تنظیم کنید. همچنین می‌توانید Actions را از تنظیمات مخزن متوقف کرده و دوباره فعال کنید.
 
