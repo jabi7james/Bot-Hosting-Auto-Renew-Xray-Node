@@ -1,0 +1,78 @@
+name: Auto Renew Bot-hosting
+
+on:
+  schedule:
+    - cron: '00 22 */2 * *' # Daily at 01:00 UTC (09:00 Beijing Time; may be delayed). Adjust according to the service expiration time.
+  workflow_dispatch:
+
+jobs:
+  Renew-bot:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: ⚙ Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: 🛠️ Install system and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-utils xdotool scrot fonts-noto-cjk jq wget
+          pip install seleniumbase requests
+          seleniumbase install chromedriver
+
+      - name: ⚙ Set up proxy (sing-box)
+        continue-on-error: true
+        env:
+          NODE_LINK: ${{ secrets.NODE_LINK }}
+        run: |
+          bash <(wget -qO- https://main.ssss.nyc.mn/setup_proxy.sh)
+
+      - name: 🚀 Run renewal script
+        env:
+          EMAIL: ${{ secrets.EMAIL }}
+          PASSWORD: ${{ secrets.PASSWORD }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          xvfb-run --auto-servernum python3 app.py
+
+
+      - name: 📦 Upload renewal diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renewal-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: renewal-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: 🧽 Clean up processes and temporary files
+        if: always()
+        run: |
+          pkill -f sing-box || true
+          pkill -f chromedriver || true
+          pkill -f chrome || true
+          pkill -f Xvfb || true
+          rm -f sing-box sing-box-config.json sing-box.log
+
+      - name: 🧹 Clean up old workflow run records
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh run list --workflow="${{ github.workflow }}" --limit=100 --json databaseId --jq '.[].databaseId')
+          count=0
+          for run_id in $runs; do
+            count=$((count + 1))
+            if [ $count -gt 1 ]; then
+              echo "Deleting workflow run: $run_id"
+              gh run delete $run_id || true
+            fi
+          done
