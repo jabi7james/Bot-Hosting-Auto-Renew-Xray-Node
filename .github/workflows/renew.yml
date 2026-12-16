@@ -29,10 +29,18 @@ jobs:
           seleniumbase install chromedriver
 
       - name: ⚙ Set up proxy (Xray)
+        continue-on-error: true
         env:
           NODE_LINK: ${{ secrets.NODE_LINK }}
         run: |
-          python3 xray_proxy.py start
+          if python3 xray_proxy.py start; then
+            echo "✅ Xray proxy setup completed."
+          else
+            setup_status=$?
+            echo "IS_PROXY=false" >> "$GITHUB_ENV"
+            echo "::warning::Xray setup failed (exit code $setup_status). Continuing renewal without the configured node."
+            echo "➡️ The renewal script will connect directly without a proxy."
+          fi
 
       - name: 🚀 Run renewal script
         env:
