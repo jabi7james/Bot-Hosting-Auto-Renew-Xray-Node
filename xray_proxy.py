@@ -36,10 +36,18 @@ class ProxySetupError(Exception):
 
 
 def fetch(url, timeout=30):
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": "Bot-hosting-Auto-RenewX", "Accept": "application/vnd.github+json"},
-    )
+    headers = {
+        "User-Agent": "Bot-hosting-Auto-RenewX",
+        "Accept": "application/vnd.github+json",
+    }
+    # Authenticate GitHub API requests to avoid the much lower anonymous rate limit.
+    # Do not send the token to release-download hosts or other external domains.
+    if urllib.parse.urlsplit(url).hostname == "api.github.com":
+        token = os.environ.get("GITHUB_TOKEN", "").strip()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+            headers["X-GitHub-Api-Version"] = "2022-11-28"
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read()
 
