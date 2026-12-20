@@ -25,13 +25,13 @@ This is an automated script based on GitHub Actions that periodically logs in an
 
 ### 🔐 Secrets Configuration
 
-| Secret Name | Required | Description |
-|-------------|----------|-------------|
-| EMAIL | ✅ Yes | Email address to sign in. Required. |
-| PASSWORD | ✅ Yes | Login password. Required. |
-| NODE_LINK | ❌ No | Optional Xray proxy link: vless://, vmess://, trojan:// or socks5:// |
-| TG_BOT_TOKEN | ❌ No | Telegram Bot Token (used to send notifications) |
-| TG_CHAT_ID | ❌ No | Telegram Chat ID (user or group ID that receives notifications) |
+| Secret Name | Status | Description |
+| :--- | :--- | :--- |
+| `EMAIL` | ⚠️ Required | Email address used to sign in to |
+| `PASSWORD` | ⚠️ Required | Password for your account |
+| `NODE_LINK` | 🔓 Optional | Xray proxy link: `vless://`, `vmess://`, `trojan://`, or `socks5://` |
+| `TG_BOT_TOKEN` | 🔓 Optional | Telegram Bot token for sending notifications |
+| `TG_CHAT_ID` | 🔓 Optional | Telegram user or group ID that receives notifications |s) |
 
 ━━━━━━━━━━━━━━━━━━━━━━
 
@@ -67,13 +67,13 @@ This is an automated script based on GitHub Actions that periodically logs in an
 
 ### 🔐 تنظیم Secrets
 
-| نام Secret | الزامی | توضیحات |
-|-------------|----------|-------------|
-| EMAIL | ✅ بله | آدرس ایمیلی که برای ورود به اکانت. وارد کردن آن الزامی است. |
-| PASSWORD | ✅ بله | رمز عبور ورود به حساب. |
-| NODE_LINK | ❌ خیر | لینک پراکسی Xray؛ فقط vless:// ، vmess:// ، trojan:// یا socks5:// |
-| TG_BOT_TOKEN | ❌ خیر | توکن ربات تلگرام برای ارسال اعلان‌ها |
-| TG_CHAT_ID | ❌ خیر | شناسه چت تلگرام؛ شناسه کاربر یا گروهی که اعلان‌ها را دریافت می‌کند |
+| نام Secret | وضعیت | توضیحات |
+| :---: | :---: | ---: |
+| `EMAIL` | ⚠️&nbsp;اجباری | آدرس ایمیل ورود به حساب |
+| `PASSWORD` | ⚠️&nbsp;اجباری | رمز عبور حساب |
+| `NODE_LINK` | 🔓&nbsp;اختیاری | لینک پراکسی Xray (پشتیبانی از &rlm;`vless://`&rlm;، &rlm;`vmess://`&rlm;، &rlm;`trojan://` یا &rlm;`socks5://`)&rlm; |
+| `TG_BOT_TOKEN` | 🔓&nbsp;اختیاری | توکن ربات تلگرام برای ارسال اعلان‌ها |
+| `TG_CHAT_ID` | 🔓&nbsp;اختیاری | شناسه عددی کاربر یا گروه تلگرام برای دریافت اعلان‌ها |
 
 ━━━━━━━━━━━━━━━━━━━━━━
 
