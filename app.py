@@ -511,14 +511,19 @@ def main():
                 sb.sleep(3)
 
                 if wait_turnstile_present(sb):
-                    if not handle_turnstile(sb):
+                    turnstile_passed = handle_turnstile(sb)
+                    if not turnstile_passed:
                         print("❌ Turnstile verification on the login page failed; trying a fallback click...")
                         try:
                             sb.cdp.click_captcha()  # Try clicking Turnstile verification again
                             sb.sleep(4)
+                            turnstile_passed = bool(turnstile_token(sb))
                         except Exception as e:
                             print(f"⚠️ Fallback click failed: {e}")
-                        # sb.save_screenshot("turnstile_failed.png")
+                        if not turnstile_passed:
+                            print("❌ Login stopped: Turnstile verification was not completed.")
+                            send_telegram_message(format_notification("❌ Login failed", error="Turnstile verification failed"))
+                            sys.exit(1)
                 else:
                     print("ℹ️ Turnstile not detected")
                 sb.sleep(1)
@@ -543,7 +548,7 @@ def main():
 
         if not login_ok:
             send_telegram_message(format_notification("❌ Login failed", error="Password login failed"))
-            return
+            sys.exit(1)
 
         # Extract the current expiration date
         sb.sleep(3)
@@ -593,7 +598,7 @@ def main():
             except Exception as e:
                 print(f"❌ Failed to click the external button: {e}")
                 send_telegram_message(format_notification("❌ Renewal failed", error="Error clicking the external renewal button"))
-                return
+                sys.exit(1)
 
             # Handle Turnstile in the modal
             turnstile_passed = True  # If Turnstile is not detected, treat verification as unnecessary
@@ -614,7 +619,7 @@ def main():
             if not turnstile_passed:
                 print("❌ Turnstile verification ultimately failed; exiting script")
                 send_telegram_message(format_notification("❌ Renewal failed", error="Turnstile verification failed"))
-                return
+                sys.exit(1)
 
             # Click the renewal button. Login and Turnstile flow above is intentionally unchanged.
             os.makedirs(DIAGNOSTICS_DIR, exist_ok=True)
