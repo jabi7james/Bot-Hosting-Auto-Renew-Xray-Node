@@ -50,6 +50,8 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: |
+          mkdir -p renewal-diagnostics
+          printf "Workflow started; browser checkpoints will be added by app.py.\\n" > renewal-diagnostics/workflow-start.txt
           xvfb-run --auto-servernum python3 app.py
 
       - name: 📦 Upload renewal diagnostics
