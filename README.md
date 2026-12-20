@@ -54,6 +54,7 @@ This is an automated script based on GitHub Actions that periodically logs in an
 
 <a id="persian-version"></a>
 ## 🇮🇷 Persian
+<div dir="rtl">
 
 ### 🚀 تمدید خودکار Bot-hosting
 
@@ -94,3 +95,5 @@ This is an automated script based on GitHub Actions that periodically logs in an
 
 * این برنامه صرفاً با اهداف آموزشی و اطلاع‌رسانی ارائه شده و برای کسب درآمد طراحی نشده است. در صورت بازنشر آن، باید به منبع اصلی اشاره کنید.
 * هنگام استفاده از این برنامه، باید قوانین و مقررات کشور محل استقرار سرور و کشور محل استفاده کاربر را رعایت کنید. نویسنده برنامه مسئولیتی در قبال استفاده نادرست از آن ندارد.
+
+</div>
