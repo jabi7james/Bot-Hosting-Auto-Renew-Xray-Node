@@ -27,8 +27,8 @@ This is an automated script based on GitHub Actions that periodically logs in an
 
 | Secret Name | Required | Description |
 |-------------|----------|-------------|
-| EMAIL | ✅ Yes | Email address used for login and notifications. Required. |
-| PASSWORD | ✅ Yes | Login password. Required; set it from the avatar in the top-right corner of the dashboard. |
+| EMAIL | ✅ Yes | Email address to sign in. Required. |
+| PASSWORD | ✅ Yes | Login password. Required. |
 | NODE_LINK | ❌ No | Optional Xray proxy link: vless://, vmess://, trojan:// or socks5:// |
 | TG_BOT_TOKEN | ❌ No | Telegram Bot Token (used to send notifications) |
 | TG_CHAT_ID | ❌ No | Telegram Chat ID (user or group ID that receives notifications) |
@@ -69,8 +69,8 @@ This is an automated script based on GitHub Actions that periodically logs in an
 
 | نام Secret | الزامی | توضیحات |
 |-------------|----------|-------------|
-| EMAIL | ✅ بله | آدرس ایمیلی که برای ورود و دریافت اعلان‌ها استفاده می‌شود. وارد کردن آن الزامی است. |
-| PASSWORD | ✅ بله | رمز عبور ورود به حساب. وارد کردن آن الزامی است؛ می‌توانید آن را از بخش آواتار در گوشه بالا سمت راست داشبورد تنظیم کنید. |
+| EMAIL | ✅ بله | آدرس ایمیلی که برای ورود به اکانت. وارد کردن آن الزامی است. |
+| PASSWORD | ✅ بله | رمز عبور ورود به حساب. |
 | NODE_LINK | ❌ خیر | لینک پراکسی Xray؛ فقط vless:// ، vmess:// ، trojan:// یا socks5:// |
 | TG_BOT_TOKEN | ❌ خیر | توکن ربات تلگرام برای ارسال اعلان‌ها |
 | TG_CHAT_ID | ❌ خیر | شناسه چت تلگرام؛ شناسه کاربر یا گروهی که اعلان‌ها را دریافت می‌کند |
