@@ -466,6 +466,19 @@ def _save_diagnostics_summary(lines, result=None):
         if result:
             handle.write("\n\nFINAL RESULT\n" + _safe_text(result, 5000) + "\n")
 
+def _capture_checkpoint(sb, label):
+    """Save a sanitized screenshot and page snapshot at an important workflow stage."""
+    notes = [f"Checkpoint: {label}"]
+    try:
+        _capture_renewal_evidence(sb, f"checkpoint-{label}", notes)
+        _save_diagnostics_summary(notes)
+        print(f"📸 Diagnostic checkpoint saved: {label}")
+    except Exception as exc:
+        os.makedirs(DIAGNOSTICS_DIR, exist_ok=True)
+        with open(os.path.join(DIAGNOSTICS_DIR, f"checkpoint-{label}.txt"), "w", encoding="utf-8") as handle:
+            handle.write(f"Checkpoint capture failed: {type(exc).__name__}: {exc}\\n")
+        print(f"⚠️ Could not capture checkpoint {label}: {exc}")
+
 # Main flow
 def main():
     print("#" * 25)
@@ -501,6 +514,7 @@ def main():
                 sb.open(f"{BASE_URL}/login")
                 sb.wait_for_ready_state_complete()
                 sb.sleep(3)
+                _capture_checkpoint(sb, "01-login-page")
                 sb.click('button[type="submit"]') # Click the Continue with email button
                 sb.sleep(12)  # Wait for the page to load
                 print(f"📧 Entering email...")
@@ -509,6 +523,7 @@ def main():
                 print(f"🔑 Entering password...")
                 sb.input('input[type="password"]', PASSWORD)
                 sb.sleep(3)
+                _capture_checkpoint(sb, "02-credentials-entered")
 
                 if wait_turnstile_present(sb):
                     turnstile_passed = handle_turnstile(sb)
@@ -521,12 +536,14 @@ def main():
                         except Exception as e:
                             print(f"⚠️ Fallback click failed: {e}")
                         if not turnstile_passed:
+                            _capture_checkpoint(sb, "03-login-turnstile-failed")
                             print("❌ Login stopped: Turnstile verification was not completed.")
                             send_telegram_message(format_notification("❌ Login failed", error="Turnstile verification failed"))
                             sys.exit(1)
                 else:
                     print("ℹ️ Turnstile not detected")
                 sb.sleep(1)
+                _capture_checkpoint(sb, "04-login-before-submit")
                 sb.click('button[type="submit"]') # Click the login button
                 print("🖱️ Submitting the login button")
                 sb.sleep(6)  # Wait for the page to load
@@ -534,6 +551,7 @@ def main():
                 sb.open(f"{BASE_URL}/dash/billings")
                 sb.wait_for_ready_state_complete()
                 sb.sleep(3)
+                _capture_checkpoint(sb, "05-after-login")
                 current_url = sb.get_current_url()
                 current_title = sb.get_title()
                 print(f"📝 Current URL: {current_url}, Title: {current_title}")
@@ -547,6 +565,7 @@ def main():
                     print(f"❌ Password login process exception: {type(e).__name__}: {str(e)[:150]}")
 
         if not login_ok:
+            _capture_checkpoint(sb, "06-login-not-reached-billing")
             send_telegram_message(format_notification("❌ Login failed", error="Password login failed"))
             sys.exit(1)
 
@@ -595,6 +614,7 @@ def main():
                 sb.sleep(2)
                 sb.click(outer_renew_selector)
                 sb.sleep(15)  # Wait for the modal to load; it may take longer due to network conditions
+                _capture_checkpoint(sb, "07-renewal-modal")
             except Exception as e:
                 print(f"❌ Failed to click the external button: {e}")
                 send_telegram_message(format_notification("❌ Renewal failed", error="Error clicking the external renewal button"))
@@ -617,6 +637,7 @@ def main():
                 print("ℹ️ Turnstile not detected")
 
             if not turnstile_passed:
+                _capture_checkpoint(sb, "08-renewal-turnstile-failed")
                 print("❌ Turnstile verification ultimately failed; exiting script")
                 send_telegram_message(format_notification("❌ Renewal failed", error="Turnstile verification failed"))
                 sys.exit(1)
