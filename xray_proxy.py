@@ -375,7 +375,7 @@ def start():
     raw_links = os.environ.get("NODE_LINK", "").strip()
     if not raw_links:
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-            env.write("IS_PROXY=false\\n")
+            env.write("IS_PROXY=false\n")
         print("NODE_LINK is empty; continuing without a proxy.")
         return
 
@@ -387,7 +387,7 @@ def start():
     ]
     if not links:
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-            env.write("IS_PROXY=false\\n")
+            env.write("IS_PROXY=false\n")
         print("NODE_LINK contains no usable proxy links; continuing directly.")
         return
 
@@ -398,14 +398,14 @@ def start():
         print(f"Xray installation failed: {exc}")
         print("No node can be tested; continuing without a proxy.")
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-            env.write("IS_PROXY=false\\n")
+            env.write("IS_PROXY=false\n")
         return
 
     selected = None
     for index, link in enumerate(links, start=1):
         process = None
         log_handle = None
-        print(f"\\n========== Testing node {index}/{len(links)} ==========")
+        print(f"\n========== Testing node {index}/{len(links)} ==========")
         try:
             node = parse_link(link)
             config = build_config(node)
@@ -486,7 +486,7 @@ def start():
 
     if selected is None:
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-            env.write("IS_PROXY=false\\n")
+            env.write("IS_PROXY=false\n")
         print(
             f"❌ None of the {len(links)} supplied node(s) passed both "
             "configuration validation and outbound connectivity. "
@@ -496,9 +496,9 @@ def start():
 
     node, process, index = selected
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-        env.write("IS_PROXY=true\\n")
-        env.write(f"PROXY_SERVER=http://127.0.0.1:{HTTP_PORT}\\n")
-        env.write(f"SELECTED_NODE_INDEX={index}\\n")
+        env.write("IS_PROXY=true\n")
+        env.write(f"PROXY_SERVER=http://127.0.0.1:{HTTP_PORT}\n")
+        env.write(f"SELECTED_NODE_INDEX={index}\n")
     print(f"🎉 Node {index}/{len(links)} selected: config valid and outbound connection verified.")
     print(f"Xray proxy is ready (local HTTP port {HTTP_PORT}, SOCKS port {SOCKS_PORT}).")
     print(f"Selected protocol: {node['protocol'].upper()}, transport: {node.get('network', 'tcp').upper()}.")
