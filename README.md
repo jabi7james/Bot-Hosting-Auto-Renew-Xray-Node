@@ -4,97 +4,106 @@
 
 **Automated free-plan renewal with GitHub Actions**
 
-[![English](https://img.shields.io/badge/🇬🇧_English-Read-2563EB?style=for-the-badge)](#english-version)
-[![Persian](https://img.shields.io/badge/🇮🇷_Persian-Read-16A34A?style=for-the-badge)](#persian-version)
-[![GitHub Actions](https://img.shields.io/badge/GitHub-Actions-2088FF?style=flat-square&logo=github-actions&logoColor=white)](https://github.com/features/actions)
+[![GitHub Actions](https://img.shields.io/badge/GitHub-Actions-2088FF?style=for-the-badge&logo=github-actions&logoColor=white)](https://github.com/features/actions)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Xray](https://img.shields.io/badge/Proxy-Xray-16A085?style=for-the-badge)](https://github.com/XTLS/Xray-core)
+
+*Keep your Bot-hosting service renewal workflow organized and automated.*
 
 </div>
 
-<a id="english-version"></a>
-## 🇬🇧 English
+---
 
-## 🚀 Bot-hosting Auto Renewal
+## ✨ Features
 
-This is an automated script based on GitHub Actions that periodically logs in and automatically renews the [Bot-hosting](https://bot-hosting.net) service.
+- 🤖 Automated sign-in and renewal checks using GitHub Actions.
+- 🛡️ Cloudflare Turnstile detection and browser interaction. Verification is controlled by Cloudflare and is not guaranteed.
+- 🌐 Optional Xray proxy support for multiple configured nodes.
+- 🔎 Xray configuration validation and real outbound HTTPS connectivity checks.
+- 🔁 Node failover handling for retryable browser/proxy outcomes. A new connection does not guarantee that a website verification challenge will be accepted.
+- 📬 Optional Telegram notifications with masked account details and Tehran-local timestamps.
+- ⏰ Daily scheduled execution and manual workflow dispatch.
+- 🧾 Diagnostic artifacts and workflow history retained for seven days.
 
-> 🛡️ **Cloudflare CAPTCHA protection is enabled for the renewal process on this service.**
->
-> GitHub Actions servers may encounter difficulties passing the verification step because their IP addresses are widely known. For a more reliable verification process, it is recommended to use a **WS TLS configuration** in the GitHub Actions Secret named `NODE_LINK`.
->
-> 💡 **This configuration is optional.**
+## 🔐 GitHub Secrets
 
-### 🔐 Secrets Configuration
+Open **Settings → Secrets and variables → Actions** and add:
 
-| Secret Name | Status | Description |
-| :--- | :--- | :--- |
-| `EMAIL` | ⚠️ Required | Email address used to sign in to |
-| `PASSWORD` | ⚠️ Required | Password for your account |
-| `NODE_LINK` | 🔓 Optional | One or more proxy links supported by Xray (`vless://`, `vmess://`, `trojan://`, or `socks5://`); enter one complete link per line. |
-| `TG_BOT_TOKEN` | 🔓 Optional | Telegram Bot token for sending notifications |
-| `TG_CHAT_ID` | 🔓 Optional | Telegram user or group ID that receives notifications |
+| Secret | Status | Description |
+| :--- | :---: | :--- |
+| `EMAIL` | Required | Email address used to sign in to Bot-hosting. |
+| `PASSWORD` | Required | Password for your account. |
+| `NODE_LINK` | Optional | One or more supported proxy links. Put each complete link on a separate line. |
+| `TG_BOT_TOKEN` | Optional | Telegram bot token for notifications. |
+| `TG_CHAT_ID` | Optional | Telegram user or group ID that receives notifications. |
 
-━━━━━━━━━━━━━━━━━━━━━━
+Both Telegram secrets must be configured to enable notifications.
 
-## ⚙️ Deployment Steps
-1. Fork this project and enable workflows in the Actions menu.
-2. Go to `Settings` ➡ `Secrets and variables` ➡ `Actions` and add the required secrets listed above.
-3. Go to the Actions menu and manually run the workflow once. Adjust the cron schedule in [renew.yml](.github/workflows/renew.yml) according to your service's expiration date.
+## 🌍 Xray Proxy Configuration
 
-## 📝 Notes
-* All required variables must be configured.
-* `NODE_LINK` accepts multiple proxy links. Add one complete `vless://`, `vmess://`, `trojan://` or `socks5://` link per line. There is no hard-coded node-count limit in the script; the practical limit is the GitHub Actions secret size limit (48 KB), so the number of links depends on their length. The workflow checks nodes in order and selects the first one that passes Xray configuration validation and a real outbound HTTPS connectivity test. Invalid or unreachable nodes are skipped. If no node works, renewal continues directly without a proxy.
-* **Xray core:** This project downloads the Xray core binary from the [`patterniha/Xray-core`](https://github.com/patterniha/Xray-core) repository (latest release) and verifies the downloaded archive using its SHA-256 checksum. VLESS, VMess and Trojan links support TCP, WebSocket (WS), gRPC, HTTPUpgrade and XHTTP transports when the link provides compatible settings. TLS and REALITY parameters are parsed from the share link and validated by Xray.
-* Automatic renewal does not mean unlimited abuse of the free service. Using multiple accounts is not recommended.
-* Cron execution times are not guaranteed to be exact. Adjust the schedule according to the actual expiration time. You can also pause and re-enable Actions in the repository settings.
+The `NODE_LINK` secret accepts complete links using:
+
+- `vless://`
+- `vmess://`
+- `trojan://`
+- `socks5://`
+
+You can provide multiple links, one per line. The workflow checks nodes in order and selects the first one that passes:
+
+1. 🧩 Link parsing and Xray configuration validation.
+2. 🚀 Xray startup and local proxy-port checks.
+3. 🔗 A real outbound HTTPS connectivity test.
+
+Invalid or unreachable nodes are skipped. If no configured node passes these checks, renewal continues with a direct connection.
+
+> **Important:** A successful HTTPS connectivity test confirms that the proxy can reach the internet. It does not test or guarantee acceptance by Cloudflare Turnstile.
+
+### ⚙️ Xray Details
+
+- Xray is downloaded from the latest release of [`patterniha/Xray-core`](https://github.com/patterniha/Xray-core).
+- The downloaded archive is checked against its SHA-256 checksum.
+- Supported transports include TCP, WebSocket, gRPC, HTTPUpgrade and XHTTP, when compatible parameters are present in the share link.
+- TLS and REALITY settings are parsed from the supplied link and validated by Xray.
+
+**Local proxy endpoints**
+
+| Type | Address |
+| :--- | :--- |
+| HTTP | `127.0.0.1:1081` |
+| SOCKS | `127.0.0.1:1080` |
+
+## 🚀 Setup
+
+1. Fork this repository and enable workflows from the **Actions** tab.
+2. Add the required secrets under **Settings → Secrets and variables → Actions**.
+3. Review the schedule in [`.github/workflows/renew.yml`](.github/workflows/renew.yml).
+4. Start the workflow manually from **Actions → Auto Renew Bot-hosting → Run workflow** to verify your setup.
+
+## ⏰ Schedule & Retention
+
+- 🕖 Daily schedule: **19:00 Asia/Tehran**.
+- ▶️ Manual runs are available through GitHub Actions.
+- 🧾 Diagnostic artifacts are retained for **7 days**.
+- 🧹 Workflow run history older than **7 days** is automatically cleaned up.
+
+GitHub may delay scheduled workflows, so the run is not guaranteed to start at the exact scheduled minute.
+
+## 📁 Project Structure
+
+| File | Purpose |
+| :--- | :--- |
+| `app.py` | Browser automation, sign-in, Turnstile interaction and renewal workflow. |
+| `xray_proxy.py` | Xray download, checksum verification, node validation, connectivity checks and proxy lifecycle. |
+| `.github/workflows/renew.yml` | Schedule, dependencies, Xray setup, diagnostics, retention and cleanup. |
 
 ## ⚠️ Disclaimer
-* This program is for learning and informational purposes only and is not intended for profit. If you redistribute it, you must credit the source.
-* When using this program, you must comply with the laws and regulations of the country where the deployment server is located and the user's country. The program author is not responsible for any improper use.
+
+This project is provided for educational and personal automation purposes. Use it responsibly and comply with the service provider's terms and all applicable laws. The project does not guarantee uninterrupted service availability or successful website verification.
 
 ---
 
-<a id="persian-version"></a>
-## 🇮🇷 Persian
-<div dir="rtl">
+<div align="center">
 
-### 🚀 تمدید خودکار Bot-hosting
-
-این پروژه یک اسکریپت خودکار مبتنی بر GitHub Actions است که در بازه‌های زمانی مشخص وارد حساب کاربری شده و سرویس [Bot-hosting](https://bot-hosting.net) را به‌صورت خودکار تمدید می‌کند.
-
-> 🛡️ **محافظت (کپچا) Cloudflare برای فرایند Renew در این سرویس فعال است.**
->
-> ممکن است سرورهای GitHub Actions به دلیل شناخته‌شده بودن IPهایشان، در عبور از مرحله تأیید با مشکل مواجه شوند. پیشنهاد می‌شود برای عبور مطمئن‌تر از این مرحله، از یک کانفیگ **WS TLS** در بخش Secrets با نام `NODE_LINK` استفاده کنید.
->
-> 💡 **البته تنظیم این بخش اختیاری است.**
-
-### 🔐 تنظیم Secrets
-
-| نام Secret | وضعیت | توضیحات |
-| :---: | :---: | ---: |
-| `EMAIL` | ⚠️&nbsp;اجباری | آدرس ایمیل ورود به حساب |
-| `PASSWORD` | ⚠️&nbsp;اجباری | رمز عبور حساب |
-| `NODE_LINK` | 🔓&nbsp;اختیاری | یک یا چند لینک پراکسی Xray؛ هر لینک کامل را در یک خط جداگانه وارد کنید. |
-| `TG_BOT_TOKEN` | 🔓&nbsp;اختیاری | توکن ربات تلگرام برای ارسال اعلان‌ها |
-| `TG_CHAT_ID` | 🔓&nbsp;اختیاری | شناسه عددی کاربر یا گروه تلگرام برای دریافت اعلان‌ها |
-
-━━━━━━━━━━━━━━━━━━━━━━
-
-## ⚙️ مراحل راه‌اندازی
-
-1. از این پروژه Fork بگیرید و Workflowها را از منوی Actions فعال کنید.
-2. به مسیر `Settings` ➡ `Secrets and variables` ➡ `Actions` بروید و Secretهای موردنیاز فهرست‌شده در بالا را اضافه کنید.
-3. به منوی Actions بروید و Workflow را یک بار به‌صورت دستی اجرا کنید. زمان‌بندی cron را در فایل [renew.yml](.github/workflows/renew.yml) متناسب با تاریخ انقضای سرویس خود تنظیم کنید.
-
-## 📝 نکات
-
-* تمام متغیرهای الزامی باید تنظیم شده باشند.
-* `NODE_LINK` می‌تواند شامل چند لینک VLESS، VMess، Trojan یا SOCKS5 باشد؛ هر لینک را در یک خط جداگانه وارد کنید. Workflow کانفیگ‌ها را به‌ترتیب بررسی می‌کند و اولین کانفیگی را انتخاب می‌کند که هم توسط Xray معتبر شناخته شود، هم اجرا شود و هم تست واقعی اتصال HTTPS را با موفقیت بگذراند. کانفیگ‌های نامعتبر یا غیرقابل‌اتصال رد می‌شوند؛ اگر هیچ‌کدام موفق نباشند، تمدید بدون پراکسی ادامه پیدا می‌کند. برای VLESS/VMess/Trojan، ترنسپورت‌های TCP، WebSocket، gRPC، HTTPUpgrade و XHTTP (در صورت پشتیبانی لینک) قابل استفاده‌اند؛ تنظیمات TLS و REALITY توسط Xray اعتبارسنجی می‌شوند.
-* تمدید خودکار به معنی مجاز بودن استفاده نامحدود یا سوءاستفاده از سرویس رایگان نیست. استفاده از چندین حساب کاربری توصیه نمی‌شود.
-* زمان اجرای cron تضمین‌شده و کاملاً دقیق نیست. زمان‌بندی را بر اساس زمان واقعی انقضای سرویس تنظیم کنید. همچنین می‌توانید Actions را از تنظیمات مخزن متوقف کرده و دوباره فعال کنید.
-
-## ⚠️ سلب مسئولیت
-
-* این برنامه صرفاً با اهداف آموزشی و اطلاع‌رسانی ارائه شده و برای کسب درآمد طراحی نشده است. در صورت بازنشر آن، باید به منبع اصلی اشاره کنید.
-* هنگام استفاده از این برنامه، باید قوانین و مقررات کشور محل استقرار سرور و کشور محل استفاده کاربر را رعایت کنید. نویسنده برنامه مسئولیتی در قبال استفاده نادرست از آن ندارد.
+**Made with ❤️ for a simpler renewal workflow**
 
 </div>
