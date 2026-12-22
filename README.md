@@ -29,9 +29,9 @@ This is an automated script based on GitHub Actions that periodically logs in an
 | :--- | :--- | :--- |
 | `EMAIL` | ⚠️ Required | Email address used to sign in to |
 | `PASSWORD` | ⚠️ Required | Password for your account |
-| `NODE_LINK` | 🔓 Optional | One or more Xray proxy links (`vless://`, `vmess://`, `trojan://`, or `socks5://`); enter one complete link per line. |
+| `NODE_LINK` | 🔓 Optional | One or more proxy links supported by Xray (`vless://`, `vmess://`, `trojan://`, or `socks5://`); enter one complete link per line. |
 | `TG_BOT_TOKEN` | 🔓 Optional | Telegram Bot token for sending notifications |
-| `TG_CHAT_ID` | 🔓 Optional | Telegram user or group ID that receives notifications |s) |
+| `TG_CHAT_ID` | 🔓 Optional | Telegram user or group ID that receives notifications |
 
 ━━━━━━━━━━━━━━━━━━━━━━
 
@@ -42,7 +42,8 @@ This is an automated script based on GitHub Actions that periodically logs in an
 
 ## 📝 Notes
 * All required variables must be configured.
-* `NODE_LINK` accepts multiple VLESS, VMess, Trojan or SOCKS5 links. Enter one complete link per line. The workflow tests them in order and selects the first link that passes Xray configuration validation, starts successfully and completes a real outbound HTTPS connection test. Invalid or unreachable nodes are skipped; if none work, renewal continues directly without a proxy. VLESS/VMess/Trojan links support TCP, WebSocket, gRPC, HTTPUpgrade and XHTTP transports where supported by the link format; TLS and REALITY settings are validated by Xray.
+* `NODE_LINK` accepts multiple proxy links. Add one complete `vless://`, `vmess://`, `trojan://` or `socks5://` link per line. There is no hard-coded node-count limit in the script; the practical limit is the GitHub Actions secret size limit (48 KB), so the number of links depends on their length. The workflow checks nodes in order and selects the first one that passes Xray configuration validation and a real outbound HTTPS connectivity test. Invalid or unreachable nodes are skipped. If no node works, renewal continues directly without a proxy.
+* **Xray core:** This project downloads the Xray core binary from the [`patterniha/Xray-core`](https://github.com/patterniha/Xray-core) repository (latest release) and verifies the downloaded archive using its SHA-256 checksum. VLESS, VMess and Trojan links support TCP, WebSocket (WS), gRPC, HTTPUpgrade and XHTTP transports when the link provides compatible settings. TLS and REALITY parameters are parsed from the share link and validated by Xray.
 * Automatic renewal does not mean unlimited abuse of the free service. Using multiple accounts is not recommended.
 * Cron execution times are not guaranteed to be exact. Adjust the schedule according to the actual expiration time. You can also pause and re-enable Actions in the repository settings.
 
