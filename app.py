@@ -2,6 +2,8 @@
 # -*- coding: utf-8 -*-
 
 import os, re, sys, time, random, requests, subprocess, ctypes, json
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from seleniumbase import SB
 
 try:
@@ -35,8 +37,7 @@ def send_telegram_message(message: str):
 
 # Notification format
 def format_notification(status: str, extra: str = "", error: str = "", expiry_date: str = "") -> str:
-    local_time = time.gmtime(time.time() + 8 * 3600)
-    now = time.strftime("%Y-%m-%d %H:%M:%S", local_time)
+    now = datetime.now(ZoneInfo("Asia/Tehran")).strftime("%Y-%m-%d %H:%M:%S")
     if '@' in EMAIL:
         name, domain = EMAIL.split('@', 1)
         if len(name) > 4:
