@@ -193,12 +193,19 @@ def build_config(node):
         settings = {"servers": [{"address": node["host"], "port": node["port"], "password": node["password"]}]}
         outbound = {"tag": "proxy", "protocol": "trojan", "settings": settings, "streamSettings": build_stream(node)}
     elif node["protocol"] == "vless":
-        user = {"id": node["id"], "encryption": "none"}
+        # patterniha/Xray-core removed the legacy settings.vnext format.
+        # Current VLESS outbound settings use flat fields directly under settings.
+        settings = {
+            "address": node["host"],
+            "port": node["port"],
+            "id": node["id"],
+            "encryption": "none",
+        }
         if node.get("flow"):
-            user["flow"] = node["flow"]
+            settings["flow"] = node["flow"]
         outbound = {
             "tag": "proxy", "protocol": "vless",
-            "settings": {"vnext": [{"address": node["host"], "port": node["port"], "users": [user]}]},
+            "settings": settings,
             "streamSettings": build_stream(node),
         }
     else:
