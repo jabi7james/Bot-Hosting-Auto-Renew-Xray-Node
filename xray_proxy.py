@@ -210,7 +210,7 @@ def build_config(node):
         }
 
     return {
-        "log": {"loglevel": "warning"},
+        "log": {"loglevel": "debug"},
         "inbounds": [
             {"tag": "local-socks", "listen": "127.0.0.1", "port": SOCKS_PORT,
              "protocol": "socks", "settings": {"auth": "noauth", "udp": True}},
@@ -343,6 +343,14 @@ def start():
     links = [line.strip() for line in raw_link.splitlines() if line.strip()]
     node = parse_link(links[0])
     config = build_config(node)
+    print(
+        "Validating node configuration: "
+        f"protocol={node['protocol'].upper()}, "
+        f"transport={node.get('network', 'tcp').upper()}, "
+        f"security={node.get('security', 'none').upper()}, "
+        f"flow={'set' if node.get('flow') else 'empty'}, "
+        f"server_port={node['port']}."
+    )
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     CONFIG_FILE.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
     CONFIG_FILE.chmod(0o600)
@@ -352,9 +360,19 @@ def start():
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)
     if test.returncode:
         diagnostic = sanitize_xray_diagnostic(test.stdout)
+        summary = (
+            f"Generated config summary: protocol={node['protocol'].upper()}, "
+            f"transport={node.get('network', 'tcp').upper()}, "
+            f"security={node.get('security', 'none').upper()}, "
+            f"flow={'present' if node.get('flow') else 'absent'}, "
+            f"TLS fingerprint={'present' if node.get('fp') else 'default/absent'}, "
+            f"ALPN={'present' if node.get('alpn') else 'absent'}, "
+            f"REALITY public key={'present' if node.get('public_key') else 'not applicable'}, "
+            f"REALITY short ID={'present' if node.get('short_id') else 'absent/not applicable'}."
+        )
         raise ProxySetupError(
-            "Xray rejected the generated configuration. Sanitized validation output:\n"
-            + diagnostic
+            "Xray rejected the generated configuration.\n"
+            + summary + "\nSanitized validation output:\n" + diagnostic
         )
 
     log_handle = open(LOG_FILE, "w", encoding="utf-8")
