@@ -286,18 +286,57 @@ def wait_for_port(process, port, timeout=15):
 
 
 def test_egress():
-    for attempt in range(1, 4):
+    """Verify that the selected node can carry real HTTPS traffic through Xray."""
+    checks = [
+        ("https://api.ipify.org", "IP-check endpoint"),
+        ("https://www.cloudflare.com/cdn-cgi/trace", "Cloudflare connectivity endpoint"),
+        ("https://www.google.com/generate_204", "Google connectivity endpoint"),
+    ]
+    failures = []
+    for url, label in checks:
         result = subprocess.run(
-            ["curl", "-fsS", "--connect-timeout", "8", "--max-time", "20",
-             "--proxy", f"http://127.0.0.1:{HTTP_PORT}", "https://api.ip.sb/ip"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            ["curl", "-fsS", "--connect-timeout", "8", "--max-time", "18",
+             "--proxy", f"http://127.0.0.1:{HTTP_PORT}", url],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
-        if result.returncode == 0 and result.stdout.strip():
-            print("Xray outbound connectivity test passed.")
+        if result.returncode == 0:
+            print(f"Connection test passed through the node ({label}).")
             return
-        if attempt < 3:
-            time.sleep(2)
-    raise ProxySetupError("Xray started, but the outbound connectivity test failed.")
+        err = (result.stderr or "").lower()
+        if "timed out" in err or "timeout" in err:
+            reason = "connection timed out"
+        elif "could not resolve" in err or "resolve host" in err:
+            reason = "DNS resolution failed"
+        elif "connection refused" in err:
+            reason = "connection refused"
+        elif "ssl" in err or "tls" in err or "certificate" in err:
+            reason = "TLS/SSL handshake failed"
+        elif "proxy" in err or "tunnel" in err:
+            reason = "proxy tunnel failed"
+        else:
+            reason = f"HTTPS request failed (curl exit {result.returncode})"
+        failures.append(f"{label}: {reason}")
+    raise ProxySetupError("Node connection test failed: " + "; ".join(failures))
+
+
+def stop_process(process):
+    if process is None:
+        return
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except (OSError, ProcessLookupError):
+        return
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass
 
 
 def sanitize_xray_diagnostic(output):
@@ -333,71 +372,134 @@ def sanitize_xray_diagnostic(output):
 
 
 def start():
-    raw_link = os.environ.get("NODE_LINK", "").strip()
-    if not raw_link:
+    raw_links = os.environ.get("NODE_LINK", "").strip()
+    if not raw_links:
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-            env.write("IS_PROXY=false\n")
+            env.write("IS_PROXY=false\\n")
         print("NODE_LINK is empty; continuing without a proxy.")
         return
 
-    links = [line.strip() for line in raw_link.splitlines() if line.strip()]
-    node = parse_link(links[0])
-    config = build_config(node)
-    print(
-        "Validating node configuration: "
-        f"protocol={node['protocol'].upper()}, "
-        f"transport={node.get('network', 'tcp').upper()}, "
-        f"security={node.get('security', 'none').upper()}, "
-        f"flow={'set' if node.get('flow') else 'empty'}, "
-        f"server_port={node['port']}."
-    )
+    # Enter one complete proxy URI per line in the NODE_LINK secret.
+    # Blank lines and comment lines are ignored.
+    links = [
+        line.strip() for line in raw_links.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    if not links:
+        with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+            env.write("IS_PROXY=false\\n")
+        print("NODE_LINK contains no usable proxy links; continuing directly.")
+        return
+
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
-    CONFIG_FILE.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
-    CONFIG_FILE.chmod(0o600)
-
-    binary = install_xray()
-    test = subprocess.run([str(binary), "run", "-test", "-config", str(CONFIG_FILE)],
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)
-    if test.returncode:
-        diagnostic = sanitize_xray_diagnostic(test.stdout)
-        summary = (
-            f"Generated config summary: protocol={node['protocol'].upper()}, "
-            f"transport={node.get('network', 'tcp').upper()}, "
-            f"security={node.get('security', 'none').upper()}, "
-            f"flow={'present' if node.get('flow') else 'absent'}, "
-            f"TLS fingerprint={'present' if node.get('fp') else 'default/absent'}, "
-            f"ALPN={'present' if node.get('alpn') else 'absent'}, "
-            f"REALITY public key={'present' if node.get('public_key') else 'not applicable'}, "
-            f"REALITY short ID={'present' if node.get('short_id') else 'absent/not applicable'}."
-        )
-        raise ProxySetupError(
-            "Xray rejected the generated configuration.\n"
-            + summary + "\nSanitized validation output:\n" + diagnostic
-        )
-
-    log_handle = open(LOG_FILE, "w", encoding="utf-8")
-    process = subprocess.Popen(
-        [str(binary), "run", "-config", str(CONFIG_FILE)],
-        stdin=subprocess.DEVNULL, stdout=log_handle, stderr=subprocess.STDOUT,
-        start_new_session=True,
-    )
-    PID_FILE.write_text(str(process.pid), encoding="ascii")
     try:
-        wait_for_port(process, SOCKS_PORT)
-        wait_for_port(process, HTTP_PORT)
-        test_egress()
-    except Exception:
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except OSError:
-            pass
-        raise
-    finally:
-        log_handle.close()
+        binary = install_xray()
+    except Exception as exc:
+        print(f"Xray installation failed: {exc}")
+        print("No node can be tested; continuing without a proxy.")
+        with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+            env.write("IS_PROXY=false\\n")
+        return
 
+    selected = None
+    for index, link in enumerate(links, start=1):
+        process = None
+        log_handle = None
+        print(f"\\n========== Testing node {index}/{len(links)} ==========")
+        try:
+            node = parse_link(link)
+            config = build_config(node)
+            print(
+                "Config candidate: "
+                f"protocol={node['protocol'].upper()}, "
+                f"transport={node.get('network', 'tcp').upper()}, "
+                f"security={node.get('security', 'none').upper()}, "
+                f"flow={'set' if node.get('flow') else 'empty'}, "
+                f"port={node['port']}."
+            )
+
+            CONFIG_FILE.write_text(
+                json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            CONFIG_FILE.chmod(0o600)
+
+            validation = subprocess.run(
+                [str(binary), "run", "-test", "-config", str(CONFIG_FILE)],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, timeout=25,
+            )
+            if validation.returncode:
+                print(f"❌ Node {index}: Xray rejected this configuration.")
+                print("Validation diagnostic: " + sanitize_xray_diagnostic(validation.stdout))
+                continue
+            print(f"✅ Node {index}: configuration is valid.")
+
+            log_handle = open(LOG_FILE, "w", encoding="utf-8")
+            process = subprocess.Popen(
+                [str(binary), "run", "-config", str(CONFIG_FILE)],
+                stdin=subprocess.DEVNULL, stdout=log_handle,
+                stderr=subprocess.STDOUT, start_new_session=True,
+            )
+            PID_FILE.write_text(str(process.pid), encoding="ascii")
+            try:
+                wait_for_port(process, SOCKS_PORT, timeout=15)
+                wait_for_port(process, HTTP_PORT, timeout=15)
+            except Exception as startup_error:
+                log_handle.flush()
+                try:
+                    tail = LOG_FILE.read_text(encoding="utf-8", errors="replace")[-5000:]
+                except OSError:
+                    tail = ""
+                print(f"❌ Node {index}: Xray could not start its local proxy: {startup_error}")
+                if tail.strip():
+                    print("Xray startup diagnostic: " + sanitize_xray_diagnostic(tail))
+                stop_process(process)
+                process = None
+                PID_FILE.unlink(missing_ok=True)
+                continue
+            finally:
+                if log_handle:
+                    log_handle.close()
+                    log_handle = None
+
+            print(f"✅ Node {index}: Xray started; testing real outbound HTTPS connectivity.")
+            try:
+                test_egress()
+            except ProxySetupError as connection_error:
+                print(f"❌ Node {index}: {connection_error}")
+                stop_process(process)
+                process = None
+                PID_FILE.unlink(missing_ok=True)
+                continue
+
+            selected = (node, process, index)
+            break
+
+        except (ProxySetupError, ValueError, KeyError, OSError,
+                subprocess.SubprocessError) as exc:
+            print(f"❌ Node {index} failed: {exc}")
+            if process is not None:
+                stop_process(process)
+            PID_FILE.unlink(missing_ok=True)
+            if log_handle:
+                log_handle.close()
+
+    if selected is None:
+        with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+            env.write("IS_PROXY=false\\n")
+        print(
+            f"❌ None of the {len(links)} supplied node(s) passed both "
+            "configuration validation and outbound connectivity. "
+            "Continuing renewal directly without a proxy."
+        )
+        return
+
+    node, process, index = selected
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-        env.write("IS_PROXY=true\n")
-        env.write(f"PROXY_SERVER=http://127.0.0.1:{HTTP_PORT}\n")
+        env.write("IS_PROXY=true\\n")
+        env.write(f"PROXY_SERVER=http://127.0.0.1:{HTTP_PORT}\\n")
+        env.write(f"SELECTED_NODE_INDEX={index}\\n")
+    print(f"🎉 Node {index}/{len(links)} selected: config valid and outbound connection verified.")
     print(f"Xray proxy is ready (local HTTP port {HTTP_PORT}, SOCKS port {SOCKS_PORT}).")
     print(f"Selected protocol: {node['protocol'].upper()}, transport: {node.get('network', 'tcp').upper()}.")
 
