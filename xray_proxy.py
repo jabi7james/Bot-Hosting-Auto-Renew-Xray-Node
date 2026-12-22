@@ -378,7 +378,7 @@ def start():
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
             env.write("IS_PROXY=false\n")
         print("NODE_LINK is empty; continuing without a proxy.")
-        return
+        return False
 
     # Enter one complete proxy URI per line in the NODE_LINK secret.
     # Blank lines and comment lines are ignored.
@@ -390,7 +390,7 @@ def start():
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
             env.write("IS_PROXY=false\n")
         print("NODE_LINK contains no usable proxy links; continuing directly.")
-        return
+        return False
 
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     try:
@@ -400,7 +400,7 @@ def start():
         print("No node can be tested; continuing without a proxy.")
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
             env.write("IS_PROXY=false\n")
-        return
+        return False
 
     selected = None
     for index, link in enumerate(links, start=1):
@@ -430,10 +430,10 @@ def start():
                 text=True, timeout=25,
             )
             if validation.returncode:
-                print(f"❌ Node {index}: Xray rejected this configuration.")
+                print(f"[CONFIG INVALID] Node {index}: Xray rejected this configuration.")
                 print("Validation diagnostic: " + sanitize_xray_diagnostic(validation.stdout))
                 continue
-            print(f"✅ Node {index}: configuration is valid.")
+            print(f"[CONFIG VALID] Node {index}: Xray configuration is valid.")
 
             log_handle = open(LOG_FILE, "w", encoding="utf-8")
             process = subprocess.Popen(
@@ -467,7 +467,7 @@ def start():
             try:
                 test_egress()
             except ProxySetupError as connection_error:
-                print(f"❌ Node {index}: {connection_error}")
+                print(f"[CONNECTION FAILED] Node {index}: {connection_error}")
                 stop_process(process)
                 process = None
                 PID_FILE.unlink(missing_ok=True)
@@ -478,7 +478,7 @@ def start():
 
         except (ProxySetupError, ValueError, KeyError, OSError,
                 subprocess.SubprocessError) as exc:
-            print(f"❌ Node {index} failed: {exc}")
+            print(f"[CONNECTION FAILED] Node {index} failed: {exc}")
             if process is not None:
                 stop_process(process)
             PID_FILE.unlink(missing_ok=True)
@@ -493,16 +493,17 @@ def start():
             "configuration validation and outbound connectivity. "
             "Continuing renewal directly without a proxy."
         )
-        return
+        return False
 
     node, process, index = selected
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
         env.write("IS_PROXY=true\n")
         env.write(f"PROXY_SERVER=http://127.0.0.1:{HTTP_PORT}\n")
         env.write(f"SELECTED_NODE_INDEX={index}\n")
-    print(f"🎉 Node {index}/{len(links)} selected: config valid and outbound connection verified.")
+    print(f"[CONNECTED] Node {index}/{len(links)}: outbound HTTPS connectivity verified through the node.")
     print(f"Xray proxy is ready (local HTTP port {HTTP_PORT}, SOCKS port {SOCKS_PORT}).")
     print(f"Selected protocol: {node['protocol'].upper()}, transport: {node.get('network', 'tcp').upper()}.")
+    return True
 
 
 def stop():
@@ -528,7 +529,8 @@ def main():
     command = sys.argv[1] if len(sys.argv) > 1 else "start"
     try:
         if command == "start":
-            start()
+            if not start():
+                sys.exit(2)
         elif command == "stop":
             stop()
         else:
