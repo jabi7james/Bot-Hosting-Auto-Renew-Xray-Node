@@ -28,7 +28,8 @@ PID_FILE = RUNTIME_DIR / "xray.pid"
 LOG_FILE = RUNTIME_DIR / "xray.log"
 SOCKS_PORT = 1080
 HTTP_PORT = 1081
-GITHUB_API = "https://api.github.com/repos/XTLS/Xray-core/releases/latest"
+XRAY_REPOSITORY = "patterniha/Xray-core"
+GITHUB_API = f"https://api.github.com/repos/{XRAY_REPOSITORY}/releases/latest"
 
 
 class ProxySetupError(Exception):
@@ -268,7 +269,7 @@ def install_xray():
     finally:
         temp_zip.unlink(missing_ok=True)
     binary.chmod(0o700)
-    print(f"Xray {release.get('tag_name', 'latest')} installed and SHA-256 verified.")
+    print(f"Xray {release.get('tag_name', 'latest')} from {XRAY_REPOSITORY} installed and SHA-256 verified.")
     return binary
 
 
