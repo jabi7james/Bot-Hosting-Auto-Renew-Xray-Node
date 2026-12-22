@@ -300,6 +300,38 @@ def test_egress():
     raise ProxySetupError("Xray started, but the outbound connectivity test failed.")
 
 
+def sanitize_xray_diagnostic(output):
+    """Keep useful Xray validation errors while masking node credentials and endpoints."""
+    text = output or ""
+    # Remove complete proxy links before applying narrower value-based redactions.
+    text = re.sub(r"(?i)\b(?:vless|vmess|trojan|socks5)://[^\s'\"<>]+", "[REDACTED_LINK]", text)
+    # Mask credential-like values, including JSON and key=value diagnostics.
+    sensitive_keys = (
+        r"uuid|password|passwd|pass|user(?:name)?|id|publicKey|public_key|"
+        r"shortId|short_id|pbk|token|secret|authorization"
+    )
+    text = re.sub(
+        rf'(?i)(["\']?(?:{sensitive_keys})["\']?\s*[:=]\s*["\']?)[^"\'\s,}}\]]+',
+        r'\1[REDACTED]',
+        text,
+    )
+    # Mask endpoint values but preserve the field name and the surrounding error.
+    endpoint_keys = r"address|serverName|server_name|host|hostname|sni"
+    text = re.sub(
+        rf'(?i)(["\']?(?:{endpoint_keys})["\']?\s*[:=]\s*["\']?)[^"\'\s,}}\]]+',
+        r'\1[REDACTED_HOST]',
+        text,
+    )
+    text = re.sub(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\b", "[REDACTED_UUID]", text)
+    text = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "[REDACTED_IP]", text)
+    # Avoid leaking URI query parameters or long encoded credentials in diagnostics.
+    text = re.sub(r"(?i)([?&](?:uuid|password|pass|id|pbk|sid|token)=)[^&\s]+", r"\1[REDACTED]", text)
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return "Xray returned no diagnostic output."
+    return "\n".join(line[:300] for line in lines[:12])
+
+
 def start():
     raw_link = os.environ.get("NODE_LINK", "").strip()
     if not raw_link:
@@ -319,8 +351,11 @@ def start():
     test = subprocess.run([str(binary), "run", "-test", "-config", str(CONFIG_FILE)],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)
     if test.returncode:
-        # Never echo the full config or the supplied link; Xray's output may contain server details.
-        raise ProxySetupError("Xray rejected the generated configuration. See the workflow step for the sanitized failure.")
+        diagnostic = sanitize_xray_diagnostic(test.stdout)
+        raise ProxySetupError(
+            "Xray rejected the generated configuration. Sanitized validation output:\n"
+            + diagnostic
+        )
 
     log_handle = open(LOG_FILE, "w", encoding="utf-8")
     process = subprocess.Popen(
