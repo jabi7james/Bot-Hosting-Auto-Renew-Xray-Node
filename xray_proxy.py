@@ -427,7 +427,7 @@ def start():
     for index, link in enumerate(links, start=1):
         process = None
         log_handle = None
-        print(f"\\n========== Testing node {index}/{len(links)} ==========")
+        print(f"\n========== Testing node {index}/{len(links)} ==========")
         try:
             node = parse_link(link)
             config = build_config(node)
@@ -511,7 +511,7 @@ def start():
 
     if not candidates:
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-            env.write("IS_PROXY=false\\n")
+            env.write("IS_PROXY=false\n")
         print(
             f"[NO WORKING NODE] None of the {len(links)} supplied node(s) passed "
             "configuration validation and at least two neutral HTTPS connectivity checks. "
@@ -521,7 +521,7 @@ def start():
 
     candidates.sort(key=lambda item: item[0])
     score, node, index, selected_config = candidates[0]
-    print("\\n========== Node comparison ==========")
+    print("\n========== Node comparison ==========")
     for candidate_score, candidate_node, candidate_index, _ in candidates:
         print(
             f"[NODE RESULT] Node {candidate_index}: "
@@ -550,16 +550,16 @@ def start():
         stop_process(process)
         PID_FILE.unlink(missing_ok=True)
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-            env.write("IS_PROXY=false\\n")
+            env.write("IS_PROXY=false\n")
         print(f"[SELECTION FAILED] The best candidate (node {index}) failed its final startup check: {exc}")
         return False
     finally:
         log_handle.close()
 
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-        env.write("IS_PROXY=true\\n")
-        env.write(f"PROXY_SERVER=http://127.0.0.1:{HTTP_PORT}\\n")
-        env.write(f"SELECTED_NODE_INDEX={index}\\n")
+        env.write("IS_PROXY=true\n")
+        env.write(f"PROXY_SERVER=http://127.0.0.1:{HTTP_PORT}\n")
+        env.write(f"SELECTED_NODE_INDEX={index}\n")
     print(f"[CONNECTED] Node {index}/{len(links)}: selected node passed final outbound HTTPS verification.")
     print(f"Xray proxy is ready (local HTTP port {HTTP_PORT}, SOCKS port {SOCKS_PORT}).")
     print(f"Selected protocol: {node['protocol'].upper()}, transport: {node.get('network', 'tcp').upper()}.")
