@@ -294,26 +294,22 @@ def wait_for_port(process, port, timeout=15):
 
 
 def test_egress():
-    """Measure real HTTPS egress through the current node using neutral endpoints."""
+    """Verify that the selected node can carry real HTTPS traffic through Xray."""
     checks = [
         ("https://api.ipify.org", "IP-check endpoint"),
         ("https://www.cloudflare.com/cdn-cgi/trace", "Cloudflare connectivity endpoint"),
         ("https://www.google.com/generate_204", "Google connectivity endpoint"),
     ]
-    successful_times = []
     failures = []
     for url, label in checks:
-        started = time.perf_counter()
         result = subprocess.run(
             ["curl", "-fsS", "--connect-timeout", "8", "--max-time", "18",
              "--proxy", f"http://127.0.0.1:{HTTP_PORT}", url],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
-        elapsed = time.perf_counter() - started
         if result.returncode == 0:
-            successful_times.append(elapsed)
-            print(f"[ENDPOINT OK] {label}: {elapsed:.2f}s.")
-            continue
+            print(f"Connection test passed through the node ({label}).")
+            return
         err = (result.stderr or "").lower()
         if "timed out" in err or "timeout" in err:
             reason = "connection timed out"
@@ -328,18 +324,8 @@ def test_egress():
         else:
             reason = f"HTTPS request failed (curl exit {result.returncode})"
         failures.append(f"{label}: {reason}")
-        print(f"[ENDPOINT FAILED] {label}: {reason}.")
-    if len(successful_times) < 2:
-        raise ProxySetupError(
-            f"Node failed the HTTPS connectivity test ({len(successful_times)}/3 endpoints passed). "
-            + "; ".join(failures)
-        )
-    score = sum(successful_times) / len(successful_times)
-    print(
-        f"[CONNECTION PASSED] {len(successful_times)}/3 neutral HTTPS endpoints passed; "
-        f"average response time {score:.2f}s."
-    )
-    return score
+    raise ProxySetupError("Node connection test failed: " + "; ".join(failures))
+
 
 def stop_process(process):
     if process is None:
@@ -423,7 +409,7 @@ def start():
             env.write("IS_PROXY=false\n")
         return False
 
-    candidates = []
+    selected = None
     for index, link in enumerate(links, start=1):
         process = None
         log_handle = None
@@ -472,7 +458,7 @@ def start():
                     tail = LOG_FILE.read_text(encoding="utf-8", errors="replace")[-5000:]
                 except OSError:
                     tail = ""
-                print(f"[CONNECTION FAILED] Node {index}: Xray could not start its local proxy: {startup_error}")
+                print(f"❌ Node {index}: Xray could not start its local proxy: {startup_error}")
                 if tail.strip():
                     print("Xray startup diagnostic: " + sanitize_xray_diagnostic(tail))
                 stop_process(process)
@@ -484,9 +470,9 @@ def start():
                     log_handle.close()
                     log_handle = None
 
-            print(f"Node {index}: Xray started; testing neutral HTTPS connectivity.")
+            print(f"✅ Node {index}: Xray started; testing real outbound HTTPS connectivity.")
             try:
-                score = test_egress()
+                test_egress()
             except ProxySetupError as connection_error:
                 print(f"[CONNECTION FAILED] Node {index}: {connection_error}")
                 stop_process(process)
@@ -494,11 +480,8 @@ def start():
                 PID_FILE.unlink(missing_ok=True)
                 continue
 
-            candidates.append((score, node, index, config))
-            print(f"[NODE QUALIFIED] Node {index}: average HTTPS response time {score:.2f}s.")
-            stop_process(process)
-            process = None
-            PID_FILE.unlink(missing_ok=True)
+            selected = (node, process, index)
+            break
 
         except (ProxySetupError, ValueError, KeyError, OSError,
                 subprocess.SubprocessError) as exc:
@@ -509,61 +492,26 @@ def start():
             if log_handle:
                 log_handle.close()
 
-    if not candidates:
+    if selected is None:
         with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
             env.write("IS_PROXY=false\n")
         print(
-            f"[NO WORKING NODE] None of the {len(links)} supplied node(s) passed "
-            "configuration validation and at least two neutral HTTPS connectivity checks. "
+            f"❌ None of the {len(links)} supplied node(s) passed both "
+            "configuration validation and outbound connectivity. "
             "Continuing renewal directly without a proxy."
         )
         return False
 
-    candidates.sort(key=lambda item: item[0])
-    score, node, index, selected_config = candidates[0]
-    print("\n========== Node comparison ==========")
-    for candidate_score, candidate_node, candidate_index, _ in candidates:
-        print(
-            f"[NODE RESULT] Node {candidate_index}: "
-            f"{candidate_node['protocol'].upper()}/{candidate_node.get('network', 'tcp').upper()}, "
-            f"average HTTPS response time {candidate_score:.2f}s."
-        )
-    print(f"[NODE SELECTED] Node {index}: best measured average HTTPS response time ({score:.2f}s).")
-
-    CONFIG_FILE.write_text(
-        json.dumps(selected_config, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    CONFIG_FILE.chmod(0o600)
-    log_handle = open(LOG_FILE, "w", encoding="utf-8")
-    process = subprocess.Popen(
-        [str(binary), "run", "-config", str(CONFIG_FILE)],
-        stdin=subprocess.DEVNULL, stdout=log_handle,
-        stderr=subprocess.STDOUT, start_new_session=True,
-    )
-    PID_FILE.write_text(str(process.pid), encoding="ascii")
-    try:
-        wait_for_port(process, SOCKS_PORT, timeout=15)
-        wait_for_port(process, HTTP_PORT, timeout=15)
-        test_egress()
-    except Exception as exc:
-        log_handle.flush()
-        stop_process(process)
-        PID_FILE.unlink(missing_ok=True)
-        with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-            env.write("IS_PROXY=false\n")
-        print(f"[SELECTION FAILED] The best candidate (node {index}) failed its final startup check: {exc}")
-        return False
-    finally:
-        log_handle.close()
-
+    node, process, index = selected
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
         env.write("IS_PROXY=true\n")
         env.write(f"PROXY_SERVER=http://127.0.0.1:{HTTP_PORT}\n")
         env.write(f"SELECTED_NODE_INDEX={index}\n")
-    print(f"[CONNECTED] Node {index}/{len(links)}: selected node passed final outbound HTTPS verification.")
+    print(f"[CONNECTED] Node {index}/{len(links)}: outbound HTTPS connectivity verified through the node.")
     print(f"Xray proxy is ready (local HTTP port {HTTP_PORT}, SOCKS port {SOCKS_PORT}).")
     print(f"Selected protocol: {node['protocol'].upper()}, transport: {node.get('network', 'tcp').upper()}.")
     return True
+
 
 def stop():
     if PID_FILE.exists():
