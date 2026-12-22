@@ -29,7 +29,7 @@ This is an automated script based on GitHub Actions that periodically logs in an
 | :--- | :--- | :--- |
 | `EMAIL` | ⚠️ Required | Email address used to sign in to |
 | `PASSWORD` | ⚠️ Required | Password for your account |
-| `NODE_LINK` | 🔓 Optional | Xray proxy link: `vless://`, `vmess://`, `trojan://`, or `socks5://` |
+| `NODE_LINK` | 🔓 Optional | One or more Xray proxy links (`vless://`, `vmess://`, `trojan://`, or `socks5://`); enter one complete link per line. |
 | `TG_BOT_TOKEN` | 🔓 Optional | Telegram Bot token for sending notifications |
 | `TG_CHAT_ID` | 🔓 Optional | Telegram user or group ID that receives notifications |s) |
 
@@ -42,7 +42,7 @@ This is an automated script based on GitHub Actions that periodically logs in an
 
 ## 📝 Notes
 * All required variables must be configured.
-* `NODE_LINK` supports VLESS, VMess, Trojan and SOCKS5 links through Xray. VLESS/VMess/Trojan links support TCP, WebSocket, gRPC, HTTPUpgrade and XHTTP transports where supported by the link format; TLS and REALITY settings are validated by Xray.
+* `NODE_LINK` accepts multiple VLESS, VMess, Trojan or SOCKS5 links. Enter one complete link per line. The workflow tests them in order and selects the first link that passes Xray configuration validation, starts successfully and completes a real outbound HTTPS connection test. Invalid or unreachable nodes are skipped; if none work, renewal continues directly without a proxy. VLESS/VMess/Trojan links support TCP, WebSocket, gRPC, HTTPUpgrade and XHTTP transports where supported by the link format; TLS and REALITY settings are validated by Xray.
 * Automatic renewal does not mean unlimited abuse of the free service. Using multiple accounts is not recommended.
 * Cron execution times are not guaranteed to be exact. Adjust the schedule according to the actual expiration time. You can also pause and re-enable Actions in the repository settings.
 
@@ -72,7 +72,7 @@ This is an automated script based on GitHub Actions that periodically logs in an
 | :---: | :---: | ---: |
 | `EMAIL` | ⚠️&nbsp;اجباری | آدرس ایمیل ورود به حساب |
 | `PASSWORD` | ⚠️&nbsp;اجباری | رمز عبور حساب |
-| `NODE_LINK` | 🔓&nbsp;اختیاری | لینک پراکسی Xray (پشتیبانی از &rlm;`vless://`&rlm;، &rlm;`vmess://`&rlm;، &rlm;`trojan://` یا &rlm;`socks5://`)&rlm; |
+| `NODE_LINK` | 🔓&nbsp;اختیاری | یک یا چند لینک پراکسی Xray؛ هر لینک کامل را در یک خط جداگانه وارد کنید. |
 | `TG_BOT_TOKEN` | 🔓&nbsp;اختیاری | توکن ربات تلگرام برای ارسال اعلان‌ها |
 | `TG_CHAT_ID` | 🔓&nbsp;اختیاری | شناسه عددی کاربر یا گروه تلگرام برای دریافت اعلان‌ها |
 
@@ -87,7 +87,7 @@ This is an automated script based on GitHub Actions that periodically logs in an
 ## 📝 نکات
 
 * تمام متغیرهای الزامی باید تنظیم شده باشند.
-* `NODE_LINK` از طریق Xray از لینک‌های VLESS، VMess، Trojan و SOCKS5 پشتیبانی می‌کند. برای VLESS/VMess/Trojan، ترنسپورت‌های TCP، WebSocket، gRPC، HTTPUpgrade و XHTTP (در صورت پشتیبانی لینک) قابل استفاده‌اند؛ تنظیمات TLS و REALITY توسط Xray اعتبارسنجی می‌شوند.
+* `NODE_LINK` می‌تواند شامل چند لینک VLESS، VMess، Trojan یا SOCKS5 باشد؛ هر لینک را در یک خط جداگانه وارد کنید. Workflow کانفیگ‌ها را به‌ترتیب بررسی می‌کند و اولین کانفیگی را انتخاب می‌کند که هم توسط Xray معتبر شناخته شود، هم اجرا شود و هم تست واقعی اتصال HTTPS را با موفقیت بگذراند. کانفیگ‌های نامعتبر یا غیرقابل‌اتصال رد می‌شوند؛ اگر هیچ‌کدام موفق نباشند، تمدید بدون پراکسی ادامه پیدا می‌کند. برای VLESS/VMess/Trojan، ترنسپورت‌های TCP، WebSocket، gRPC، HTTPUpgrade و XHTTP (در صورت پشتیبانی لینک) قابل استفاده‌اند؛ تنظیمات TLS و REALITY توسط Xray اعتبارسنجی می‌شوند.
 * تمدید خودکار به معنی مجاز بودن استفاده نامحدود یا سوءاستفاده از سرویس رایگان نیست. استفاده از چندین حساب کاربری توصیه نمی‌شود.
 * زمان اجرای cron تضمین‌شده و کاملاً دقیق نیست. زمان‌بندی را بر اساس زمان واقعی انقضای سرویس تنظیم کنید. همچنین می‌توانید Actions را از تنظیمات مخزن متوقف کرده و دوباره فعال کنید.
 
