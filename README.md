@@ -101,7 +101,7 @@ Invalid or unreachable nodes are skipped. If no configured node passes these che
 
 ## ⏰ Schedule & Retention
 
-- 🕖 Daily schedule: **19:00 Asia/Tehran**.
+- 🕖 Daily schedule: **19:07 Asia/Tehran** (`37 15 * * *` UTC).
 - ▶️ Manual runs are available through GitHub Actions.
 - 🧾 Diagnostic artifacts are retained for **7 days**.
 - 🧹 Workflow run history older than **7 days** is automatically cleaned up.
