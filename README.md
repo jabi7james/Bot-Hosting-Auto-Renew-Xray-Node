@@ -31,13 +31,33 @@ Open **Settings → Secrets and variables → Actions** and add:
 
 | Secret | Status | Description |
 | :--- | :---: | :--- |
-| `EMAIL` | Required | Email address used to sign in to Bot-hosting. |
+| `ACCOUNTS` | Optional | Multiple users, one `email|password` per line. Takes priority over `EMAIL` + `PASSWORD`. |
+| `EMAIL` | Required* | Email address used to sign in to Bot-hosting. |
 | `PASSWORD` | Required | Password for your account. |
 | `NODE_LINK` | Optional | One or more supported proxy links. Put each complete link on a separate line. |
 | `TG_BOT_TOKEN` | Optional | Telegram bot token for notifications. |
 | `TG_CHAT_ID` | Optional | Telegram user or group ID that receives notifications. |
 
 Both Telegram secrets must be configured to enable notifications.
+
+\* Required only when `ACCOUNTS` is not set.
+
+## 👥 Multiple Users, One Sticky Node Each
+
+Add an `ACCOUNTS` secret with one user per line:
+
+```text
+first@example.com|password1
+second@example.com|password2
+```
+
+- Only the first `|` separates the login from the password, so passwords may contain `|` or `:`. A JSON list such as `[{"email": "a@example.com", "password": "..."}]` is also accepted.
+- If `ACCOUNTS` is set it takes priority; otherwise the single `EMAIL` + `PASSWORD` secrets keep working as before.
+- Users are processed strictly one at a time, each in a fresh browser. If one user fails, the run continues with the next user.
+- **Each user gets a different node.** Initially nodes are assigned in order: user 1 → node 1, user 2 → node 2, and so on (wrapping around if there are more users than nodes).
+- **The successful node is remembered between daily runs** (in the GitHub Actions cache, keyed by a hash of the login and a fingerprint of the node link, never the credentials themselves). Tomorrow the same user starts on the same node, even if you reorder `NODE_LINK`.
+- The node only changes when Turnstile (or the node itself) fails for that user; then that user retries on the next node, and the node that finally succeeds becomes the remembered one. A node another user already used in the same run is avoided while an unused node remains.
+- One grouped Telegram summary reports every user with a masked login, the outcome and the node used.
 
 ## 🌍 Xray Proxy Configuration
 
