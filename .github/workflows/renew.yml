@@ -9,6 +9,10 @@ on:
 jobs:
   Renew-bot:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    concurrency:
+      group: renew-bot
+      cancel-in-progress: false
     permissions:
       actions: write
       contents: read
@@ -28,23 +32,23 @@ jobs:
           pip install seleniumbase requests
           seleniumbase install chromedriver
 
-      - name: ⚙ Set up proxy (Xray)
-        continue-on-error: true
-        env:
-          NODE_LINK: ${{ secrets.NODE_LINK }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          if python3 xray_proxy.py start; then
-            echo "✅ Xray proxy setup completed."
-          else
-            setup_status=$?
-            echo "IS_PROXY=false" >> "$GITHUB_ENV"
-            echo "::warning::Xray setup failed (exit code $setup_status). Continuing renewal without the configured node."
-            echo "➡️ The renewal script will connect directly without a proxy."
-          fi
+      - name: 🧪 Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: 💾 Restore remembered node per user
+        uses: actions/cache/restore@v4
+        with:
+          path: .node-state.json
+          key: node-state-${{ github.run_id }}
+          restore-keys: |
+            node-state-
 
       - name: 🚀 Run renewal script
         env:
+          ACCOUNTS: ${{ secrets.ACCOUNTS }}
+          NODE_LINK: ${{ secrets.NODE_LINK }}
+          NODE_STATE_FILE: .node-state.json
+          GITHUB_TOKEN: ${{ github.token }}
           EMAIL: ${{ secrets.EMAIL }}
           PASSWORD: ${{ secrets.PASSWORD }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
@@ -53,6 +57,13 @@ jobs:
           mkdir -p renewal-diagnostics
           printf "Workflow started; browser checkpoints will be added by app.py.\\n" > renewal-diagnostics/workflow-start.txt
           xvfb-run --auto-servernum python3 app.py
+
+      - name: 💾 Save remembered node per user
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .node-state.json
+          key: node-state-${{ github.run_id }}
 
       - name: 📦 Upload renewal diagnostics
         if: always()
