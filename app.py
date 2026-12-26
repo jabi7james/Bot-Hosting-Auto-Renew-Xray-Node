@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-import os, re, sys, time, random, requests, subprocess, ctypes, json
+import os, re, sys, time, random, requests, subprocess, ctypes, json, pathlib
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from seleniumbase import SB
@@ -19,12 +19,12 @@ TG_BOT_TOKEN  = os.environ.get("TG_BOT_TOKEN") or ""    # TG bot token
 
 BASE_URL = "https://bot-hosting.net"
 
-if not (EMAIL and PASSWORD):
-    print("ℹ️ EMAIL and PASSWORD are not configured. Exiting script.")
-    sys.exit(1)
+DEFER_TELEGRAM = False  # main() sends one grouped summary instead
 
 # Send Telegram notification
 def send_telegram_message(message: str):
+    if DEFER_TELEGRAM:
+        return
     if not TG_BOT_TOKEN or not TG_CHAT_ID:
         print("⚠️ Telegram is not configured; skipping notification")
         return
@@ -61,6 +61,138 @@ def format_notification(status: str, extra: str = "", error: str = "", expiry_da
         lines.append(f"⚠️ Error: {error}")
     lines.append(f"⏱️ Login time: {now}")
     return "\n".join(lines)
+
+
+# ---------- Multiple users with a sticky node per user ----------
+import hashlib as _hashlib
+
+NODE_STATE_FILE = os.environ.get("NODE_STATE_FILE", ".node-state.json")
+
+def parse_accounts(raw, fallback_id="", fallback_password=""):
+    """Parse the ACCOUNTS secret: one ``email|password`` per line.
+
+    A JSON list of {"email": ..., "password": ...} objects is also
+    accepted. Only the first ``|`` separates login from password, so
+    passwords may contain ``|`` or ``:``. Without ACCOUNTS, the single
+    fallback login/password secrets are used. Duplicate logins are
+    dropped, keeping the first.
+    """
+    raw = (raw or "").strip()
+    accounts = []
+    if raw:
+        if raw.startswith("["):
+            try:
+                entries = json.loads(raw)
+            except Exception:
+                raise ValueError("ACCOUNTS is not valid JSON") from None
+            if not isinstance(entries, list):
+                raise ValueError("ACCOUNTS JSON must be a list")
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    raise ValueError("each ACCOUNTS JSON entry must be an object")
+                login = str(entry.get("email") or entry.get("username") or "").strip()
+                password = str(entry.get("password") or "")
+                if not login or not password:
+                    raise ValueError("each ACCOUNTS JSON entry needs email and password")
+                accounts.append((login, password))
+        else:
+            for line in raw.splitlines():
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if "|" not in line:
+                    raise ValueError("each ACCOUNTS line must look like email|password")
+                login, password = line.split("|", 1)
+                login, password = login.strip(), password.strip()
+                if not login or not password:
+                    raise ValueError("each ACCOUNTS line must look like email|password")
+                accounts.append((login, password))
+    elif fallback_id and fallback_password:
+        accounts = [(fallback_id.strip(), fallback_password)]
+    seen, unique = set(), []
+    for login, password in accounts:
+        key = login.lower()
+        if key not in seen:
+            seen.add(key)
+            unique.append((login, password))
+    return unique
+
+def mask_login(login):
+    if "@" in login:
+        name, domain = login.split("@", 1)
+        if len(name) > 4:
+            return f"{name[:2]}****{name[-2:]}@{domain}"
+        return f"{name}@{domain}"
+    return login[:2] + "****"
+
+def _state_key(login):
+    return _hashlib.sha256(login.strip().lower().encode()).hexdigest()
+
+def load_node_state(path=None):
+    """Remembered successful node per user, restored from the Actions cache."""
+    try:
+        data = json.loads(pathlib.Path(path or NODE_STATE_FILE).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+def save_node_state(state, path=None):
+    try:
+        target = pathlib.Path(path or NODE_STATE_FILE)
+        target.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as exc:
+        print(f"⚠️ Could not save node state: {exc}")
+
+def row_assignment(position, total_nodes):
+    """Initial node for a user: user 1 -> node 1, user 2 -> node 2, ..."""
+    if total_nodes <= 0:
+        return 0
+    return ((position - 1) % total_nodes) + 1
+
+def choose_start_index(position, total_nodes, preferred_index, used_indices):
+    """Start on the remembered/assigned node, avoiding nodes another user
+    already used in this run when an unused node exists."""
+    if total_nodes <= 0:
+        return 0
+    preferred = preferred_index if 1 <= (preferred_index or 0) <= total_nodes else row_assignment(position, total_nodes)
+    for offset in range(total_nodes):
+        candidate = ((preferred - 1 + offset) % total_nodes) + 1
+        if candidate not in used_indices:
+            return candidate
+    return preferred
+
+def next_candidate(current, total_nodes, tried_indices, used_indices):
+    """Next node after a Turnstile/node failure, wrapping around.
+
+    Nodes already tried for this user are never repeated; nodes another
+    user used in this run are avoided while an unused node remains.
+    """
+    order = [((current + offset) % total_nodes) + 1 for offset in range(total_nodes)]
+    for candidate in order:
+        if candidate not in tried_indices and candidate not in used_indices:
+            return candidate
+    for candidate in order:
+        if candidate not in tried_indices:
+            return candidate
+    return 0
+
+def preferred_index_for(login, position, fingerprints, state):
+    """Remembered successful node for this user, else its row assignment."""
+    entry = state.get(_state_key(login)) or {}
+    fingerprint = entry.get("node_fingerprint") or ""
+    if fingerprint in fingerprints:
+        return fingerprints.index(fingerprint) + 1
+    return row_assignment(position, len(fingerprints))
+
+def remember_node(login, node_index, fingerprints, state):
+    if 1 <= node_index <= len(fingerprints):
+        state[_state_key(login)] = {
+            "node_fingerprint": fingerprints[node_index - 1],
+            "node_index": node_index,
+            "login_masked": mask_login(login),
+        }
+        save_node_state(state)
+
 
 # ---------- Basic utilities ----------
 def js(sb, script, default=None, errors=None):
@@ -797,56 +929,105 @@ def run_renewal_attempt(proxy_server: str, is_proxy: bool, node_tag: str = ""):
 
 
 # Main flow
+def _attempt(proxy_server, is_proxy, node_tag):
+    outcome, stage_title, detail = run_renewal_attempt(proxy_server, is_proxy, node_tag=node_tag)
+    if outcome == "success":
+        return "success", detail
+    if outcome == "unknown":
+        return "unknown", detail
+    if outcome == "retry_node":
+        return "retry_node", detail
+    return "failure", detail or stage_title
+
+
 def main():
+    global EMAIL, PASSWORD, DEFER_TELEGRAM
     print("#" * 25)
     print("   Bot-hosting Automatic Renewal")
     print("#" * 25)
+    DEFER_TELEGRAM = True
 
-    is_proxy = os.environ.get("IS_PROXY", "false").lower() == "true"
-    proxy_server = os.environ.get("PROXY_SERVER", "").strip() or "http://127.0.0.1:1081"
-    node_index = os.environ.get("SELECTED_NODE_INDEX", "1").strip() or "1"
+    try:
+        accounts = parse_accounts(os.environ.get("ACCOUNTS", ""), EMAIL, PASSWORD)
+    except ValueError as exc:
+        print(f"❌ {exc}")
+        sys.exit(1)
+    if not accounts:
+        print("❌ No accounts configured. Set the ACCOUNTS secret (one email|password per line) or EMAIL + PASSWORD.")
+        sys.exit(1)
 
-    attempt = 0
-    while True:
-        attempt += 1
-        node_tag = f"node{node_index}" if is_proxy else "direct"
-        print(f"\n🚀 Attempt #{attempt} ({node_tag})")
-        outcome, stage_title, detail = run_renewal_attempt(proxy_server, is_proxy, node_tag=node_tag)
+    fingerprints = xray_proxy.get_node_fingerprints() if xray_proxy is not None else []
+    total_nodes = len(fingerprints)
+    state = load_node_state()
+    used_indices = set()
+    results = []
 
-        if outcome == "success":
-            print("🏁 Script execution completed")
-            return
-        if outcome == "unknown":
-            sys.exit(2)
-        if outcome == "fatal_notified":
-            sys.exit(1)
-        if outcome == "fatal":
-            send_telegram_message(format_notification(stage_title, error=detail))
-            sys.exit(1)
+    for position, (login, password) in enumerate(accounts, start=1):
+        EMAIL, PASSWORD = login, password
+        masked = mask_login(login)
+        print(f"\n👤 User {position}/{len(accounts)}: {masked}")
+        outcome, detail, node_index = "failure", "not attempted", 0
 
-        # outcome == "retry_node"
-        if is_proxy and xray_proxy is not None:
-            print(f"\n🔁 {detail} -> Returning to Xray node selector to try the next config...")
-            nxt = xray_proxy.switch_to_next_node()
-            if nxt.get("ok"):
-                proxy_server = nxt["proxy_server"]
-                node_index = str(nxt["index"])
-                print(
-                    f"🔄 Connected to next node {nxt['index']}/{nxt['total']} "
-                    f"({nxt['protocol']}/{nxt['transport']}); retrying renewal..."
-                )
-                time.sleep(2)
-                continue
-
-            reason = nxt.get("reason", "no_more_nodes")
-            print(f"❌ No more working Xray nodes available ({reason}). Stopping.")
-            send_telegram_message(
-                format_notification(stage_title, error=f"{detail} (all remaining nodes exhausted)")
-            )
-            sys.exit(1)
+        if total_nodes == 0:
+            print("🍭 No Xray nodes configured; connecting directly")
+            outcome, detail = _attempt("", False, "direct")
+            if outcome == "retry_node":
+                outcome = "failure"
         else:
-            send_telegram_message(format_notification(stage_title, error=detail))
-            sys.exit(1)
+            preferred = preferred_index_for(login, position, fingerprints, state)
+            current = choose_start_index(position, total_nodes, preferred, used_indices)
+            print(f"📌 Assigned node for {masked}: node{current} of {total_nodes}")
+            tried = set()
+            attempted_browser = False
+            while current and len(tried) < total_nodes:
+                tried.add(current)
+                started = xray_proxy.start_node(current)
+                if not started.get("ok"):
+                    print(f"❌ Node {current} could not be started ({started.get('reason')}); trying the next node")
+                    current = next_candidate(current, total_nodes, tried, used_indices)
+                    continue
+                node_index = started["index"]
+                used_indices.add(node_index)
+                attempted_browser = True
+                print(f"\n🚀 Attempt for {masked} on node{node_index}")
+                outcome, detail = _attempt(started["proxy_server"], True, f"node{node_index}")
+                if outcome != "retry_node":
+                    break
+                print(f"🔁 {detail} -> switching {masked} to the next node")
+                current = next_candidate(node_index, total_nodes, tried, used_indices)
+            used_indices.update(tried)
+            if outcome == "retry_node":
+                outcome = "failure"
+                detail = f"{detail} (all {total_nodes} node(s) tried)"
+            if not attempted_browser:
+                print("⚠️ No configured node could be started; trying a direct connection")
+                outcome, detail = _attempt("", False, "direct")
+                if outcome == "retry_node":
+                    outcome = "failure"
+                node_index = 0
+
+        if outcome == "success" and node_index:
+            remember_node(login, node_index, fingerprints, state)
+            print(f"💾 Remembered node{node_index} for {masked}; tomorrow starts on the same node")
+        results.append((masked, outcome, detail, node_index))
+        print(f"🏁 {masked}: {outcome} (node{node_index or 'direct'}) {detail}")
+
+    save_node_state(state)
+    icons = {"success": "✅", "not_due": "⏳", "unknown": "⚠️", "failure": "❌"}
+    lines = ["🇫🇮 Bot-hosting Renewal Notification", ""]
+    for masked, outcome, detail, node_index in results:
+        lines.append(f"{icons.get(outcome, 'ℹ️')} {masked} — {outcome} — node{node_index or 'direct'}")
+        if detail:
+            lines.append(f"   {str(detail)[:200]}")
+    lines.append(f"⏱️ {datetime.now(ZoneInfo('Asia/Tehran')).strftime('%Y-%m-%d %H:%M:%S')} Asia/Tehran")
+    DEFER_TELEGRAM = False
+    send_telegram_message("\n".join(lines))
+
+    if any(outcome == "failure" for _, outcome, _, _ in results):
+        sys.exit(1)
+    if any(outcome == "unknown" for _, outcome, _, _ in results):
+        sys.exit(2)
+    print("🏁 Script execution completed")
 
 
 if __name__ == "__main__":
