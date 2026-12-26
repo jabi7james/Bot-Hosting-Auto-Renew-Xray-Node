@@ -453,7 +453,12 @@ def _write_github_env(entries: dict):
 
 def _try_start_from_index(links, start_index, binary):
     """Test nodes starting from 1-based start_index and start Xray on the first working one."""
-    for index in range(start_index, len(links) + 1):
+    return _try_start_order(links, range(start_index, len(links) + 1), binary)
+
+
+def _try_start_order(links, order, binary):
+    """Test nodes in the given 1-based order; start Xray on the first working one."""
+    for index in order:
         link = links[index - 1]
         process = None
         log_handle = None
@@ -610,6 +615,48 @@ def switch_to_next_node():
         "ok": True,
         "proxy_server": proxy_url,
         "index": index,
+        "total": len(links),
+        "protocol": node["protocol"].upper(),
+        "transport": node.get("network", "tcp").upper(),
+    }
+
+
+def get_node_fingerprints():
+    """Stable fingerprints of the configured nodes, in NODE_LINK order.
+
+    Only hashes are exposed, never the links themselves, so callers can
+    remember which node belongs to a user across runs even if the order
+    of NODE_LINK changes.
+    """
+    return [hashlib.sha256(link.encode()).hexdigest() for link in _parse_links_from_env()]
+
+
+def start_node(index):
+    """Start Xray on exactly node ``index`` (1-based), with no scanning.
+
+    Returns a dict like switch_to_next_node(). The caller decides which
+    node to try next, which keeps per-user node assignment exact.
+    """
+    links = _parse_links_from_env()
+    if not links or not (1 <= index <= len(links)):
+        return {"ok": False, "reason": "no_such_node", "total": len(links)}
+    stop_running_xray()
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        binary = install_xray()
+    except Exception as exc:
+        print(f"Xray binary unavailable: {exc}")
+        return {"ok": False, "reason": "xray_install_failed", "total": len(links)}
+    selected = _try_start_order(links, [index], binary)
+    if selected is None:
+        return {"ok": False, "reason": "node_unreachable", "total": len(links), "index": index}
+    node, process, selected_index = selected
+    _save_state(links, selected_index)
+    print(f"[CONNECTED] Node {selected_index}/{len(links)}: outbound HTTPS connectivity verified through the node.")
+    return {
+        "ok": True,
+        "proxy_server": f"http://127.0.0.1:{HTTP_PORT}",
+        "index": selected_index,
         "total": len(links),
         "protocol": node["protocol"].upper(),
         "transport": node.get("network", "tcp").upper(),
