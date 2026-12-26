@@ -2,8 +2,8 @@ name: Auto Renew Bot-hosting
 
 on:
   schedule:
-    - cron: '0 19 * * *'
-      timezone: 'Asia/Tehran' # Daily at 19:00 Tehran time (15:30 UTC; may be delayed).
+    # 19:07 Asia/Tehran = 15:37 UTC, staggered after OpenTunnel (19:00).
+    - cron: '37 15 * * *'
   workflow_dispatch:
 
 jobs:
